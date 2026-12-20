@@ -36,10 +36,7 @@ jobs:
 
       # Pull image từ GHCR
       - name: Pull image from GHCR
-        run: |
-          IMAGE="ghcr.io/${{ steps.repo.outputs.name }}:latest"
-          echo "Pulling image: $IMAGE"
-          docker pull "$IMAGE"
+        run: docker pull ghcr.io/bqhung95/payment-service:1.0.0
 
       # Chạy container ở chế độ detached để verify
       - name: Run container in detached mode
