@@ -1,0 +1,70 @@
+name: CI - Pull Image from GHCR and Verify
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:   # Cho phép chạy thủ công từ tab Actions
+
+# ⚠️ QUAN TRỌNG: Khai báo quyền để đọc packages từ GHCR
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  verify-image:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Chuyển tên repository thành chữ thường để tránh lỗi GHCR
+      - name: Set lowercase repository name
+        id: repo
+        run: |
+          echo "name=${GITHUB_REPOSITORY,,}" >> $GITHUB_OUTPUT
+
+      # Đăng nhập vào GHCR bằng GITHUB_TOKEN
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Pull image từ GHCR
+      - name: Pull image from GHCR
+        run: |
+          IMAGE="ghcr.io/${{ steps.repo.outputs.name }}:latest"
+          echo "Pulling image: $IMAGE"
+          docker pull "$IMAGE"
+
+      # Chạy container ở chế độ detached để verify
+      - name: Run container in detached mode
+        run: |
+          IMAGE="ghcr.io/${{ steps.repo.outputs.name }}:latest"
+          docker run -d --name verify-container -p 8080:80 "$IMAGE"
+          echo "Container started. Waiting for it to be ready..."
+          sleep 3
+          docker ps
+          docker logs verify-container
+
+      # Kiểm tra container đang chạy ổn định
+      - name: Verify container is running
+        run: |
+          if [ "$(docker inspect -f '{{.State.Running}}' verify-container)" = "true" ]; then
+            echo "✅ Container is running successfully!"
+          else
+            echo "❌ Container failed to start!"
+            docker logs verify-container
+            exit 1
+          fi
+
+      # Dọn dẹp container
+      - name: Cleanup
+        if: always()
+        run: |
+          docker stop verify-container || true
+          docker rm verify-container || true
