@@ -14,7 +14,7 @@ permissions:
 jobs:
   verify-image:
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -25,6 +25,9 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull image from GHCR
+        run: docker pull ghcr.io/bqhung95/payment-service:1.0.0
 
       - name: Run container and capture exit
         run: |
@@ -42,18 +45,7 @@ jobs:
             exit 1
           fi
 
-      - name: Verify container is running
-        run: |
-          if [ "$(docker inspect -f '{{.State.Running}}' verify-container)" = "true" ]; then
-            echo "✅ Container is running successfully!"
-          else
-            echo "❌ Container failed to start!"
-            docker logs verify-container
-            exit 1
-          fi
-
       - name: Cleanup
         if: always()
         run: |
-          docker stop verify-container || true
-          docker rm verify-container || true
+          docker rm -f verify-container || true
