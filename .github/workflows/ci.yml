@@ -5,9 +5,8 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
-  workflow_dispatch:   # Cho phép chạy thủ công từ tab Actions
+  workflow_dispatch:
 
-# ⚠️ QUAN TRỌNG: Khai báo quyền để đọc packages từ GHCR
 permissions:
   contents: read
   packages: read
@@ -20,13 +19,6 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # Chuyển tên repository thành chữ thường để tránh lỗi GHCR
-      - name: Set lowercase repository name
-        id: repo
-        run: |
-          echo "name=${GITHUB_REPOSITORY,,}" >> $GITHUB_OUTPUT
-
-      # Đăng nhập vào GHCR bằng GITHUB_TOKEN
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
         with:
@@ -34,21 +26,17 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Pull image từ GHCR
       - name: Pull image from GHCR
         run: docker pull ghcr.io/bqhung95/payment-service:1.0.0
 
-      # Chạy container ở chế độ detached để verify
       - name: Run container in detached mode
         run: |
-          IMAGE="ghcr.io/${{ steps.repo.outputs.name }}:latest"
-          docker run -d --name verify-container -p 8080:80 "$IMAGE"
+          docker run -d --name verify-container -p 8082:8082 ghcr.io/bqhung95/payment-service:1.0.0
           echo "Container started. Waiting for it to be ready..."
           sleep 3
           docker ps
           docker logs verify-container
 
-      # Kiểm tra container đang chạy ổn định
       - name: Verify container is running
         run: |
           if [ "$(docker inspect -f '{{.State.Running}}' verify-container)" = "true" ]; then
@@ -59,7 +47,6 @@ jobs:
             exit 1
           fi
 
-      # Dọn dẹp container
       - name: Cleanup
         if: always()
         run: |
