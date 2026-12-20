@@ -26,16 +26,21 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Pull image from GHCR
-        run: docker pull ghcr.io/bqhung95/payment-service:1.0.0
-
-      - name: Run container in detached mode
+      - name: Run container and capture exit
         run: |
-          docker run -d --name verify-container -p 8082:8082 ghcr.io/bqhung95/payment-service:1.0.0
-          echo "Container started. Waiting for it to be ready..."
-          sleep 3
-          docker ps
-          docker logs verify-container
+          docker run --name verify-container ghcr.io/bqhung95/payment-service:1.0.0
+          echo "Exit code: $?"
+
+      - name: Verify container exited cleanly
+        run: |
+          EXIT_CODE=$(docker inspect -f '{{.State.ExitCode}}' verify-container)
+          if [ "$EXIT_CODE" = "0" ]; then
+            echo "✅ Container ran and exited cleanly (exit 0)!"
+          else
+            echo "❌ Container failed with exit code $EXIT_CODE"
+            docker logs verify-container
+            exit 1
+          fi
 
       - name: Verify container is running
         run: |
